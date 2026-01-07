@@ -1,36 +1,76 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+### Setup a basic nextjs project with prisma setup.
 
-## Getting Started
+1. INSTALL PRISMA SETUP
 
-First, run the development server:
-
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```typescript
+npm i prisma
+npx prisma init
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+1. Create some models
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```typescript
+npx prisma migrate dev --name init_schema
+npx prisma generate
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+npx prisma generate will generate a generated folder inside app folder
 
-## Learn More
+now create a lib folder and a db.ts folder
 
-To learn more about Next.js, take a look at the following resources:
+```typescript
+//db.ts
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+import { PrismaClient } from "@/app/generated/prisma/client";
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+import { PrismaPg } from "@prisma/adapter-pg";
 
-## Deploy on Vercel
+const adapter = new PrismaPg({
+  connectionString: process.env.DATABASE_URL,
+});
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+const prismaClientSingleton = () => {
+  return new PrismaClient({
+    adapter: adapter,
+  });
+};
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+declare const globalThis: {
+  prismaGlobal: ReturnType<typeof prismaClientSingleton>;
+} & typeof global;
+
+const prisma = globalThis.prismaGlobal ?? prismaClientSingleton();
+
+export default prisma;
+if (process.env.NODE_ENV !== "production") globalThis.prismaGlobal = prisma;
+```
+
+Also run these commands
+
+```typescript
+npm i @prisma/adapter-pg
+npm i @prisma/client
+```
+
+Now access it anywhere like this
+
+```typescript
+import prisma from "@/lib/db";
+import { NextRequest, NextResponse } from "next/server";
+
+export const POST = async (req: NextRequest) => {
+  const data = await req.json();
+
+  await prisma.user.create({
+    data: {
+      username: data.username,
+      password: data.password,
+    },
+  });
+
+  return NextResponse.json({
+    data,
+    message: "You have hit the Signup endpoint",
+  });
+};
+```
